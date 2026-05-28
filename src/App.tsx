@@ -59,6 +59,8 @@ import type {
   ChatSession,
   RecruiterId,
 } from './types/chat';
+import { getSupabase, isSupabaseConfigured } from './lib/supabase';
+import { getRuntimeSupabaseLoadStatus } from './lib/runtimeSupabaseStatus';
 import './App.css';
 
 type SessionsState = Record<RecruiterId, ChatSession>;
@@ -113,6 +115,27 @@ function App() {
     H: createEmptySession('H'),
   });
   const [ratingModalOpen, setRatingModalOpen] = useState(false);
+  const [ratingSubmitting, setRatingSubmitting] = useState(false);
+  const [ratingSubmitError, setRatingSubmitError] = useState<string | null>(
+    null,
+  );
+
+  const supabaseSetupBanner = useMemo(() => {
+    if (isSupabaseConfigured()) return null;
+    const st = getRuntimeSupabaseLoadStatus();
+    switch (st) {
+      case 'empty_response':
+        return 'Облако Supabase: сервер отдал пустой URL или ключ. В Amvera задайте переменные VITE_SUPABASE_URL и VITE_SUPABASE_ANON_KEY (или SUPABASE_URL и SUPABASE_ANON_KEY) и перезапустите приложение.';
+      case 'http_error':
+        return 'Не удалось загрузить настройки Supabase с сервера (ошибка HTTP).';
+      case 'bad_json':
+        return 'Ответ сервера не JSON — часто неверный путь к приложению. Откройте сайт по ссылке из Amvera без лишнего префикса в адресе.';
+      case 'fetch_failed':
+        return 'Сеть: не удалось запросить настройки Supabase с этого сайта.';
+      default:
+        return 'Supabase не подключён: проверьте переменные окружения на сервере.';
+    }
+  }, []);
 
   const canStartInterview =
     userName.trim().length > 0 &&
@@ -723,9 +746,36 @@ function App() {
     });
   };
 
-  const handleSaveRating = (rating: ChatRating) => {
-    if (!activeRecruiterId) return;
+  const handleSaveRating = async (rating: ChatRating) => {
+    if (!activeRecruiterId || !activeSession || !selectedProfession) return;
+
+    const supabase = getSupabase();
+    if (!supabase) {
+      setRatingSubmitError(
+        'Сохранение в Supabase недоступно: не заданы URL и ключ. Локально создайте файл .env. На Amvera задайте переменные VITE_SUPABASE_URL и VITE_SUPABASE_ANON_KEY и задеплойте текущую версию проекта (см. README).',
+      );
+      return;
+    }
+
+    setRatingSubmitting(true);
+    setRatingSubmitError(null);
+    const { error } = await supabase.from('interview_sessions').insert({
+      participant_name: userName.trim(),
+      profession: selectedProfession,
+      recruiter_id: activeRecruiterId,
+      messages: activeSession.messages,
+      rating_comfort: rating.comfort,
+      rating_continuation: rating.continuation,
+      rating_human_like: rating.humanLike,
+    });
+    setRatingSubmitting(false);
+    if (error) {
+      setRatingSubmitError(error.message);
+      return;
+    }
+
     setRatingModalOpen(false);
+    setRatingSubmitError(null);
     setChatSessions((prev) => ({
       ...prev,
       [activeRecruiterId]: {
@@ -751,6 +801,12 @@ function App() {
         <h1>HR Interview Simulator</h1>
       </header>
 
+      {supabaseSetupBanner ? (
+        <div className="app-banner" role="status">
+          {supabaseSetupBanner}
+        </div>
+      ) : null}
+
       <TopPanel
         userName={userName}
         selectedProfession={selectedProfession}
@@ -772,7 +828,10 @@ function App() {
             <button
               type="button"
               className="finish-button"
-              onClick={() => setRatingModalOpen(true)}
+              onClick={() => {
+                setRatingSubmitError(null);
+                setRatingModalOpen(true);
+              }}
             >
               Завершить
             </button>
@@ -780,7 +839,12 @@ function App() {
         ) : null}
       </div>
 
-      <RatingModal open={showRatingModal} onSubmit={handleSaveRating} />
+      <RatingModal
+        open={showRatingModal}
+        isSubmitting={ratingSubmitting}
+        submitError={ratingSubmitError}
+        onSubmit={handleSaveRating}
+      />
     </main>
   );
 }

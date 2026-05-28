@@ -7,10 +7,13 @@
     "dev": "vite",
     "dev:5180": "vite --port 5180 --strictPort",
     "build": "tsc -b && vite build",
+    "start": "node server.mjs",
     "lint": "eslint .",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.105.4",
+    "express": "^5.1.0",
     "react": "^19.2.6",
     "react-dom": "^19.2.6"
   },

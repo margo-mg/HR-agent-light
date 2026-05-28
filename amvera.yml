@@ -1,0 +1,15 @@
+# Amvera: Node.JS Server — переменные из кабинета доступны при ЗАПУСКЕ, не при сборке
+# (у Vite иначе VITE_* пустые в бандле — см. README). server.mjs отдаёт /env.js из process.env.
+# Док: https://docs.amvera.ru/applications/environments/nodejs-server.html
+meta:
+  environment: node
+  toolchain:
+    name: npm
+    version: 20
+
+build:
+  additionalCommands: npm run build
+
+run:
+  command: npm run start
+  containerPort: 3000

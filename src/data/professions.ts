@@ -1,6 +1,7 @@
 export const professions = [
   'Java-разработчик',
   'Python-разработчик',
+  'QA Automation Engineer (Python)',
   'Frontend-разработчик',
   'Бухгалтер',
   'Product Owner',

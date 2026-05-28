@@ -4,10 +4,17 @@ import type { ChatRating } from '../types/chat';
 
 interface RatingModalProps {
   open: boolean;
-  onSubmit: (rating: ChatRating) => void;
+  isSubmitting?: boolean;
+  submitError?: string | null;
+  onSubmit: (rating: ChatRating) => void | Promise<void>;
 }
 
-export const RatingModal = ({ open, onSubmit }: RatingModalProps) => {
+export const RatingModal = ({
+  open,
+  isSubmitting = false,
+  submitError = null,
+  onSubmit,
+}: RatingModalProps) => {
   const [values, setValues] = useState<ChatRating>({
     comfort: 5,
     continuation: 5,
@@ -52,8 +59,20 @@ export const RatingModal = ({ open, onSubmit }: RatingModalProps) => {
           </label>
         ))}
 
-        <button type="button" disabled={!ready} onClick={() => onSubmit(values)}>
-          Сохранить оценку
+        {submitError ? (
+          <p className="modal-error" role="alert">
+            {submitError}
+          </p>
+        ) : null}
+
+        <button
+          type="button"
+          disabled={!ready || isSubmitting}
+          onClick={() => {
+            void onSubmit(values);
+          }}
+        >
+          {isSubmitting ? 'Сохранение…' : 'Сохранить оценку'}
         </button>
       </div>
     </div>
